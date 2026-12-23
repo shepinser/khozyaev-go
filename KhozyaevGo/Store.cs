@@ -90,4 +90,48 @@ public static class Store
     }
     public static DataTable Orders() => Db.Read(@"SELECT o.Id, o.CreatedAt AS [Создан],o.ClientName AS [Клиент],o.Phone AS [Телефон],o.Pickup AS [Откуда],o.Destination AS [Куда],d.FullName AS [Водитель],c.Plate AS [Автомобиль],o.Cost AS [Стоимость],o.Status AS [Статус]
         FROM (Orders AS o LEFT JOIN Drivers AS d ON o.DriverId=d.Id) LEFT JOIN Cars AS c ON o.CarId=c.Id ORDER BY o.Id DESC");
+
+    public static DataTable Tariffs() => Db.Read("SELECT Id, Title AS [Тариф], Boarding AS [Подача], PerKm AS [За км], IIF(IsActive,'Действует','Архив') AS [Состояние] FROM Tariffs ORDER BY Id");
+    public static DataTable ActiveTariffs() => Db.Read("SELECT Id, Title FROM Tariffs WHERE IsActive=True ORDER BY Id");
+    public static DataRow GetTariff(int id) => One("SELECT * FROM Tariffs WHERE Id=?",id);
+    public static void SaveTariff(int id,string title,decimal boarding,decimal perKm,bool active) {
+        title=Required(title,"Название тарифа",60);
+        if (boarding<0||boarding>10000||perKm<=0||perKm>10000) throw new InvalidOperationException("Подача: 0–10 000 руб.; километр: больше 0 и не более 10 000 руб.");
+        if(id==0) Db.Execute("INSERT INTO Tariffs (Title,Boarding,PerKm,IsActive) VALUES (?,?,?,?)",title,boarding,perKm,active);
+        else Db.Execute("UPDATE Tariffs SET Title=?,Boarding=?,PerKm=?,IsActive=? WHERE Id=?",title,boarding,perKm,active,id);
+    }
+    public static decimal Price(decimal boarding,decimal perKm,decimal distance) {
+        if(distance<=0||distance>1000) throw new InvalidOperationException("Расстояние должно быть больше нуля и не превышать 1 000 км.");
+        return decimal.Round(boarding+perKm*distance,2,MidpointRounding.AwayFromZero);
+    }
+    public static int CreateTariffOrder(string client,string phone,string pickup,string destination,int tariff,decimal distance) {
+        client=Required(client,"Клиент",100);phone=Phone(phone);pickup=Required(pickup,"Откуда",200);destination=Required(destination,"Куда",200);
+        if(pickup.Equals(destination,StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("Адреса отправления и назначения должны различаться.");
+        return Db.Transaction((c,tx)=>{
+            decimal boarding,rate;
+            using(var cmd=Db.Command(c,tx,"SELECT Boarding,PerKm FROM Tariffs WHERE Id=? AND IsActive=True",tariff)) {
+                using var r=cmd.ExecuteReader();if(r==null||!r.Read())throw new InvalidOperationException("Тариф больше не действует. Откройте создание заказа заново.");
+                boarding=r.GetDecimal(0);rate=r.GetDecimal(1);
+            }
+            decimal cost=Price(boarding,rate,distance);
+            if(cost>1000000) throw new InvalidOperationException("Стоимость превышает 1 000 000 рублей. Уточните тариф или расстояние.");
+            Db.Execute(c,tx,"INSERT INTO Orders (CreatedAt,ClientName,Phone,Pickup,Destination,Cost,Status,TariffId,DistanceKm,BoardingSnapshot,RateSnapshot) VALUES (?,?,?,?,?,?,?,?,?,?,?)",DateTime.Now,client,phone,pickup,destination,cost,"Новый",tariff,distance,boarding,rate);
+            return Db.NewId(c,tx);
+        });
+    }
+    public static DataTable FindOrders(string text,string status) {
+        text=text.Trim();string sql=@"SELECT o.Id,o.CreatedAt AS [Создан],o.ClientName AS [Клиент],o.Phone AS [Телефон],o.Pickup AS [Откуда],o.Destination AS [Куда],d.FullName AS [Водитель],c.Plate AS [Автомобиль],o.Cost AS [Стоимость],o.Status AS [Статус]
+        FROM (Orders AS o LEFT JOIN Drivers AS d ON o.DriverId=d.Id) LEFT JOIN Cars AS c ON o.CarId=c.Id WHERE 1=1";
+        var args=new List<object?>();
+        if(text.Length>0){string term="%"+text.Replace("[","[[]").Replace("%","[%]").Replace("_","[_]")+"%";
+            sql+=" AND (o.ClientName LIKE ? OR o.Phone LIKE ? OR o.Pickup LIKE ? OR o.Destination LIKE ?)";args.AddRange(new[]{term,term,term,term});}
+        if(status!="Все"){sql+=" AND o.Status=?";args.Add(status);}
+        return Db.Read(sql+" ORDER BY o.Id DESC",args.ToArray());
+    }
+    public static DataTable Report(DateTime from,DateTime to) {
+        if(to.Date<from.Date) throw new InvalidOperationException("Дата окончания должна быть не раньше даты начала.");
+        return Db.Read(@"SELECT d.FullName AS [Водитель],Count(o.Id) AS [Завершено поездок],Sum(o.Cost) AS [Выручка],Avg(o.Cost) AS [Средний чек]
+            FROM Orders AS o INNER JOIN Drivers AS d ON o.DriverId=d.Id
+            WHERE o.Status='Завершён' AND o.ClosedAt>=? AND o.ClosedAt<? GROUP BY d.FullName ORDER BY Sum(o.Cost) DESC",from.Date,to.Date.AddDays(1));
+    }
 }
