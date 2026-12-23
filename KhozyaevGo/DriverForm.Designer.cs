@@ -81,7 +81,8 @@ partial class DriverForm {
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(560, 310);
-        MinimumSize = new Size(576, 349);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Водитель";

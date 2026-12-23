@@ -60,10 +60,12 @@ partial class ReportForm {
         totals.Name = "totals";
         totals.Location = new Point(20, 438);
         totals.Size = new Size(860, 48);
+        totals.Anchor = AnchorStyles.Left | AnchorStyles.Right | AnchorStyles.Bottom;
         close.Name = "close";
         close.Location = new Point(750, 500);
         close.Size = new Size(130, 32);
         close.Text = "Закрыть";
+        close.Anchor = AnchorStyles.Right | AnchorStyles.Bottom;
         close.Click += close_Click;
         Controls.Add(fromLabel);
         Controls.Add(fromDate);

@@ -91,7 +91,8 @@ partial class OrderDetailsForm {
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(640, 466);
-        MinimumSize = new Size(656, 505);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
         Text = "Обработка заказа";

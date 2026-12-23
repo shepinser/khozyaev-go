@@ -233,10 +233,12 @@ partial class MainForm {
         summary.Name = "summary";
         summary.Location = new Point(16, 599);
         summary.Size = new Size(840, 24);
+        summary.Anchor = AnchorStyles.Left | AnchorStyles.Bottom;
         close.Name = "close";
         close.Location = new Point(974, 594);
         close.Size = new Size(130, 32);
         close.Text = "Закрыть";
+        close.Anchor = AnchorStyles.Right | AnchorStyles.Bottom;
         close.Click += close_Click;
         Controls.Add(tabs);
         tabs.Controls.Add(ordersPage);
