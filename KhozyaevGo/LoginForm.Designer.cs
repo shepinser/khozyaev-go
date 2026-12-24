@@ -19,7 +19,7 @@ partial class LoginForm {
         SuspendLayout();
         l.Name = "l";
         l.Location = new Point(20, 24);
-        l.Size = new Size(150, 24);
+        l.Size = new Size(78, 24);
         l.Text = "Логин";
         nick.Name = "nick";
         nick.Location = new Point(110, 21);
@@ -27,7 +27,7 @@ partial class LoginForm {
         nick.MaxLength = 32;
         p.Name = "p";
         p.Location = new Point(20, 66);
-        p.Size = new Size(150, 24);
+        p.Size = new Size(78, 24);
         p.Text = "Пароль";
         pass.Name = "pass";
         pass.Location = new Point(110, 62);
