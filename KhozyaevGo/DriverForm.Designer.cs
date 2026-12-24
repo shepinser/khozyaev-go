@@ -8,7 +8,6 @@ partial class DriverForm {
     private TabPage pagetrips = null!;
     private DataGridView trips = null!;
     private Button trips0 = null!;
-    private Button trips1 = null!;
     protected override void Dispose(bool disposing) { if(disposing) components?.Dispose();base.Dispose(disposing); }
     private void InitializeComponent() {
         status = new Label();
@@ -17,7 +16,6 @@ partial class DriverForm {
         pagetrips = new TabPage();
         trips = new DataGridView();
         trips0 = new Button();
-        trips1 = new Button();
         SuspendLayout();
         status.Name = "status";
         status.Location = new Point(16, 17);
@@ -34,7 +32,7 @@ partial class DriverForm {
         pagetrips.Name = "pagetrips";
         pagetrips.Location = new Point(4, 24);
         pagetrips.Size = new Size(972, 397);
-        pagetrips.Text = "Мои задания";
+        pagetrips.Text = "Мои поездки и оценки";
         pagetrips.UseVisualStyleBackColor = true;
         trips.Name = "trips";
         trips.Location = new Point(10, 57);
@@ -53,27 +51,21 @@ partial class DriverForm {
         trips0.Name = "trips0";
         trips0.Location = new Point(10, 12);
         trips0.Size = new Size(204, 32);
-        trips0.Text = "Начать / закончить смену";
+        trips0.Text = "Начать смену";
         trips0.Click += trips0_Click;
-        trips1.Name = "trips1";
-        trips1.Location = new Point(222, 12);
-        trips1.Size = new Size(204, 32);
-        trips1.Text = "Начать поездку";
-        trips1.Click += trips1_Click;
         Controls.Add(status);
         Controls.Add(refresh);
         Controls.Add(tabs);
         tabs.Controls.Add(pagetrips);
         pagetrips.Controls.Add(trips);
         pagetrips.Controls.Add(trips0);
-        pagetrips.Controls.Add(trips1);
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(1006, 493);
         MinimumSize = new Size(1022, 532);
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Водитель";
+        Text = "ХозяевGo 1.0 — Кабинет водителя";
         Name = "DriverForm";
         Load += Opened;
         ResumeLayout(false);

@@ -26,7 +26,7 @@ partial class CarForm {
         lblmodel.Name = "lblmodel";
         lblmodel.Location = new Point(14, 20);
         lblmodel.Size = new Size(148, 24);
-        lblmodel.Text = "Модель";
+        lblmodel.Text = "Марка и модель";
         model.Name = "model";
         model.Location = new Point(164, 17);
         model.Size = new Size(288, 25);
@@ -42,7 +42,7 @@ partial class CarForm {
         lblrate.Name = "lblrate";
         lblrate.Location = new Point(14, 102);
         lblrate.Size = new Size(148, 24);
-        lblrate.Text = "Класс";
+        lblrate.Text = "Тариф";
         rate.Name = "rate";
         rate.Location = new Point(164, 99);
         rate.Size = new Size(288, 25);
@@ -50,7 +50,7 @@ partial class CarForm {
         lblready.Name = "lblready";
         lblready.Location = new Point(14, 143);
         lblready.Size = new Size(148, 24);
-        lblready.Text = "Исправна";
+        lblready.Text = "Исправен";
         ready.Name = "ready";
         ready.Location = new Point(164, 140);
         ready.Size = new Size(150, 25);

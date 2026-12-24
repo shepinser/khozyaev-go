@@ -18,12 +18,14 @@ internal static class Program
     public static void ShowDialog(Form owner, Form f) { using (f) f.ShowDialog(owner); }
     public static void Fill(DataGridView grid, DataTable data)
     {
-        grid.DataSource = data; grid.Columns[0].HeaderText = "Код";
+        grid.DataSource = data; grid.Columns[0].Visible = false; grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill; grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
         foreach (DataGridViewColumn c in grid.Columns)
         {
-            c.MinimumWidth = 55; c.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
-            if (c.Name == "Сумма" || c.Name == "Км") c.DefaultCellStyle.Format = "N2";
-            if (c.Name == "Id" || c.Name == "Км") c.FillWeight = 50;
+            c.MinimumWidth = 55;
+            c.FillWeight = c.Name switch { "Км" => 44, "Оценка" => 66, "Дата" => 108, "Телефон" => 115, "На смене" => 80, "Имя и фамилия" => 160, "Отзыв" => 120, _ => 100 };
+            c.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            if (c.Name == "Сумма") c.DefaultCellStyle.Format = "N2"; if (c.Name == "Км") c.DefaultCellStyle.Format = "N0";
+
         }
     }
     public static DataRow Row(DataGridView grid) => (grid.CurrentRow?.DataBoundItem as DataRowView)?.Row ?? throw new InvalidOperationException("Выберите строку.");
