@@ -184,7 +184,10 @@ internal sealed class Store
     });
     int SaveCar(int id, string model, string plate, int k, bool ready)
     {
-        plate = plate.ToUpperInvariant();
+        plate = Regex.Replace(plate.ToUpperInvariant(), @"\s+", "");
+        const string latin = "ABEKMHOPCTYX";
+        const string russian = "АВЕКМНОРСТУХ";
+        for (int i = 0; i < latin.Length; i++) plate = plate.Replace(latin[i], russian[i]);
         Check(!string.IsNullOrWhiteSpace(model) && model.Length <= 60 && Regex.IsMatch(plate, @"\A[АВЕКМНОРСТУХ][0-9]{3}[АВЕКМНОРСТУХ]{2}[0-9]{2,3}\z"), "Укажите модель и номер вида А123АА18.");
         Check(Scalar("SELECT Id FROM Cars WHERE Plate=? AND Id<>?", plate, id) == null, "Номер уже существует.");
         Check(Scalar("SELECT Id FROM Trips WHERE CarId=? AND Stage IN ('Назначен','В пути')", id) == null, "Машина занята.");
