@@ -5,6 +5,7 @@ public partial class LoginForm : Form
 {
     public LoginForm() { InitializeComponent(); }
     internal LoginForm(bool live) : this() { AcceptButton = login; }
+    private void join_Click(object? sender, EventArgs e) { try { Program.ShowDialog(this, new JoinForm(new Store())); } catch (Exception ex) { Program.Error(ex); } }
     private void reg_Click(object? sender, EventArgs e) { try { Program.ShowDialog(this, new RegisterForm(new Store())); } catch (Exception ex) { Program.Error(ex); } }
     private void login_Click(object? sender, EventArgs e)
     {

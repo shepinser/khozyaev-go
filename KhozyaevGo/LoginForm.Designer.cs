@@ -8,6 +8,7 @@ partial class LoginForm {
     private TextBox pass = null!;
     private Button login = null!;
     private Button reg = null!;
+    private Button join = null!;
     protected override void Dispose(bool disposing) { if(disposing) components?.Dispose();base.Dispose(disposing); }
     private void InitializeComponent() {
         l = new Label();
@@ -16,6 +17,7 @@ partial class LoginForm {
         pass = new TextBox();
         login = new Button();
         reg = new Button();
+        join = new Button();
         SuspendLayout();
         l.Name = "l";
         l.Location = new Point(20, 24);
@@ -36,23 +38,29 @@ partial class LoginForm {
         pass.MaxLength = 100;
         login.Name = "login";
         login.Location = new Point(110, 112);
-        login.Size = new Size(100, 32);
+        login.Size = new Size(70, 32);
         login.Text = "Войти";
         login.Click += login_Click;
         reg.Name = "reg";
-        reg.Location = new Point(220, 112);
-        reg.Size = new Size(144, 32);
-        reg.Text = "Регистрация";
+        reg.Location = new Point(187, 112);
+        reg.Size = new Size(177, 32);
+        reg.Text = "Регистрация клиента";
         reg.Click += reg_Click;
+        join.Name = "join";
+        join.Location = new Point(110, 157);
+        join.Size = new Size(254, 32);
+        join.Text = "Регистрация водителя";
+        join.Click += join_Click;
         Controls.Add(l);
         Controls.Add(nick);
         Controls.Add(p);
         Controls.Add(pass);
         Controls.Add(login);
         Controls.Add(reg);
+        Controls.Add(join);
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
-        ClientSize = new Size(390, 173);
+        ClientSize = new Size(390, 217);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);

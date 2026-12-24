@@ -33,9 +33,10 @@ internal sealed class Store
             using var cn = new OleDbConnection(new OleDbConnectionStringBuilder { Provider = "Microsoft.ACE.OLEDB.12.0", DataSource = db }.ConnectionString);
             cn.Open(); connection = cn;
             using var tx = cn.BeginTransaction(); transaction = tx;
+            Exec("UPDATE Trips SET Stage='В пути',DueAt=DateAdd('s',5,DueAt) WHERE Stage='Назначен' AND DueAt<=?", DateTime.Now);
             Exec("UPDATE Trips SET Stage='Завершён' WHERE Stage='В пути' AND DueAt<=?", DateTime.Now);
             if (user != 0) Check($"{Scalar("SELECT Kind FROM Accounts WHERE Id=?", user)}" == Role, "Роль изменена. Войдите заново.");
-            var result = action(); tx.Commit(); return result;
+            Dispatch(); var result = action(); Dispatch(); tx.Commit(); return result;
         }
         finally { gate.ReleaseMutex(); }
     }
@@ -72,8 +73,9 @@ internal sealed class Store
         Check(CryptographicOperations.FixedTimeEquals(Hash(pass, Convert.FromBase64String(parts[0])), Convert.FromBase64String(parts[1])), "Неверный логин или пароль.");
         user = (int)row["Id"]; Role = (string)row["Kind"]; Person = (string)row["Person"];
     }
-    public void Register(string nick, string pass, string name, string phone)
+    public void Register(string nick, string pass, string name, string phone, string model = "", string plate = "", int k = 0)
     {
+        Validate(name, phone);
         Check(Regex.IsMatch(nick, @"\A[\p{L}0-9_]{3,32}\z") && name.Length is >= 2 and <= 60 && !string.IsNullOrWhiteSpace(name), "Логин от 3 знаков (буквы, цифры, _), имя от 2.");
         Check(Regex.IsMatch(phone, @"\A(\+7|8)[0-9]{10}\z"), "Телефон в формате +79001234567 или 89001234567.");
         Check(pass.Trim().Length >= 8 && pass.Length <= 100, "Пароль от 8 до 100 знаков.");
@@ -82,63 +84,87 @@ internal sealed class Store
         Run(() =>
         {
             Check(Scalar("SELECT Id FROM Accounts WHERE Nick=?", nick) == null, "Логин уже занят.");
-            return Exec("INSERT INTO Accounts(Nick,Digest,Person,Phone,Kind,ShiftFlag) VALUES(?,?,?,?,?,False)", nick, digest, name, phone, Client);
+            if (k == 0) return Exec("INSERT INTO Accounts(Nick,Digest,Person,Phone,Kind,ShiftFlag) VALUES(?,?,?,?,?,False)", nick, digest, name, phone, Client);
+            SaveCar(0, model, plate, k, true);
+            var vehicle = Scalar("SELECT @@IDENTITY");
+            return Exec("INSERT INTO Accounts(Nick,Digest,Person,Phone,Kind,ShiftFlag,Vehicle) VALUES(?,?,?,?,?,False,?)", nick, digest, name, phone, Driver, vehicle!);
         });
     }
     const string Free = " FROM Accounts AS a INNER JOIN Cars AS c ON a.Vehicle=c.Id WHERE a.Kind='Водитель' AND a.ShiftFlag=True AND c.ReadyFlag=True AND NOT EXISTS (SELECT * FROM Trips AS t WHERE t.Stage IN ('Назначен','В пути') AND (t.DriverId=a.Id OR t.CarId=c.Id))";
-    public DataTable Rates() => Run(() => { Check(user > 0, "Войдите."); return Query("SELECT Id,Title AS [Тариф],Fee AS [Подача],PerKm AS [За км] FROM Rates ORDER BY Id"); });
+    public DataTable Rates() => Run(() => { return Query("SELECT Id,Title AS [Тариф],Fee AS [Подача],PerKm AS [За км] FROM Rates ORDER BY Id"); });
     public static decimal Price(decimal fee, decimal rate, decimal km) => Math.Round(fee + rate * km, 2, MidpointRounding.AwayFromZero);
-    public string Order(string from, string to, int tariff, decimal km) => Run(() =>
+    static void Validate(string name, string phone)
+    {
+        Check(name.Length <= 60 && Regex.IsMatch(name, @"\A[\p{L}-]+( [\p{L}-]+)+\z"), "Введите имя и фамилию через пробел.");
+        Check(Regex.IsMatch(phone, @"\A(\+7|8)[0-9]{10}\z"), "Введите телефон в формате +79001234567.");
+    }
+    void Dispatch()
+    {
+        foreach (DataRow row in Query("SELECT Id,ClassId FROM Trips WHERE Stage='Ожидает' ORDER BY Id").Rows)
+        {
+            var pairs = Query("SELECT a.Id,c.Id AS AutoId" + Free + " AND c.ClassId=?", row[1]);
+            if (pairs.Rows.Count == 0) continue;
+            var pair = pairs.Rows[Random.Shared.Next(pairs.Rows.Count)];
+            Exec("UPDATE Trips SET DriverId=?,CarId=?,Stage='Назначен',DueAt=? WHERE Id=? AND Stage='Ожидает'", pair[0], pair[1], DateTime.Now.AddSeconds(5), row[0]);
+        }
+    }
+    public void Order(string from, string to, int k, int km, decimal expected) => Run(() =>
     {
         Require(Client);
         Check(!string.IsNullOrWhiteSpace(from) && !string.IsNullOrWhiteSpace(to) && from.Length <= 100 && to.Length <= 100 && !from.Trim().Equals(to.Trim(), StringComparison.OrdinalIgnoreCase), "Введите два разных адреса.");
-        Check(km > 0 && km <= 1000 && decimal.Round(km, 2) == km, "Расстояние от 0,01 до 1000 км, до двух знаков после запятой.");
-        var rates = Query("SELECT * FROM Rates WHERE Id=?", tariff);
-        Check(rates.Rows.Count == 1, "Выберите тариф.");
-        var r = rates.Rows[0]; var total = Price((decimal)r["Fee"], (decimal)r["PerKm"], km);
-        Exec("INSERT INTO Trips(ClientId,ClassId,Pickup,Dest,Km,Amount,Stage,CreatedAt) VALUES(?,?,?,?,?,?,'Ожидает',?)", user, tariff, from, to, km, total, DateTime.Now);
-        return $"{total:N2} ₽. " + (Scalar("SELECT a.Id" + Free + " AND c.ClassId=?", tariff) == null ? "Свободных машин этого класса нет. Заказ ожидает." : "Заказ ожидает назначения.");
+        Check(km >= 1 && km <= 40, "Неверная длина маршрута.");
+        Check(Scalar("SELECT Id FROM Trips WHERE ClientId=? AND Stage IN ('Ожидает','Назначен','В пути')", user) == null, "У вас уже есть активный заказ.");
+        var r = Query("SELECT Fee,PerKm FROM Rates WHERE Id=?", k).Rows[0];
+        var total = Price((decimal)r[0], (decimal)r[1], km);
+        Check(total == expected, "Цена изменилась. Откройте заказ заново.");
+        return Exec("INSERT INTO Trips(ClientId,ClassId,Pickup,Dest,Km,Amount,Stage,CreatedAt) VALUES(?,?,?,?,?,?,'Ожидает',?)", user, k, from, to, km, total, DateTime.Now);
     });
-    const string ListSql = "SELECT t.Id,t.CreatedAt AS [Дата],t.Pickup AS [Откуда],t.Dest AS [Куда],r.Title AS [Тариф],t.Km AS [Км],t.Amount AS [Сумма],t.Stage AS [Статус],a.Person AS [Водитель],c.Plate AS [Номер], (SELECT Stars FROM Reviews WHERE TripId=t.Id) AS [Оценка], (SELECT Feedback FROM Reviews WHERE TripId=t.Id) AS [Отзыв] FROM ((Trips AS t INNER JOIN Rates AS r ON t.ClassId=r.Id) LEFT JOIN Accounts AS a ON t.DriverId=a.Id) LEFT JOIN Cars AS c ON t.CarId=c.Id";
     public DataTable Trips() => Run(() =>
     {
         Check(user > 0, "Войдите.");
         string where = Role == Admin ? "" : Role == Client ? " WHERE t.ClientId=" + user : " WHERE t.DriverId=" + user;
-        return Query(ListSql + where + " ORDER BY t.Id DESC");
+        var data = Query("SELECT t.Id,t.CreatedAt AS [Дата],t.Pickup AS [Откуда],t.Dest AS [Куда],r.Title AS [Тариф],t.Km AS [Км],t.Amount AS [Сумма],t.Stage AS [Статус],a.Person AS [Водитель],c.Model AS [Автомобиль],c.Plate AS [Госномер],(SELECT Stars FROM Reviews WHERE TripId=t.Id) AS [Оценка], (SELECT Feedback FROM Reviews WHERE TripId=t.Id) AS [Отзыв], (SELECT Person FROM Accounts WHERE Id=t.ClientId) AS [Клиент] FROM ((Trips AS t INNER JOIN Rates AS r ON t.ClassId=r.Id) LEFT JOIN Accounts AS a ON t.DriverId=a.Id) LEFT JOIN Cars AS c ON t.CarId=c.Id" + where + " ORDER BY t.Id DESC");
+        if (Role == Client) data.Columns.Remove("Клиент");
+        if (Role == Driver) data.Columns.Remove("Водитель");
+        return data;
     });
     public void Cancel(int id) => Run(() =>
     {
         Require(Client);
         int n = Exec("UPDATE Trips SET Stage='Отменён' WHERE Id=? AND ClientId=? AND Stage IN ('Ожидает','Назначен')", id, user);
-        Check(n == 1, "Можно отменить только свой заказ до начала поездки."); return n;
+        Check(n == 1, "Поездка уже началась или заказ закрыт."); return n;
     });
     bool Busy(int id) => Scalar("SELECT Id FROM Trips WHERE DriverId=? AND Stage IN ('Назначен','В пути')", id) != null;
     public bool Shift() => Run(() => { Require(Driver); return Convert.ToBoolean(Scalar("SELECT ShiftFlag FROM Accounts WHERE Id=?", user)); });
-    public void Toggle() => Run(() =>
+    public void ChangeShift(bool value, int id = 0) => Run(() =>
     {
-        Require(Driver); Check(!Busy(user), "Сначала выполните заказ.");
-        return Exec("UPDATE Accounts SET ShiftFlag=NOT ShiftFlag WHERE Id=?", user);
+        if (id == 0) { Require(Driver); id = user; } else Require(Admin);
+        Check(!Busy(id), "Дождитесь окончания поездки.");
+        return Exec("UPDATE Accounts SET ShiftFlag=? WHERE Id=? AND Kind='Водитель'", value, id);
     });
-    public DataTable Available() => Run(() =>
+    public DataTable Drivers() => Run(() =>
     {
-        Require(Driver);
-        var k = Scalar("SELECT c.ClassId" + Free + " AND a.Id=?", user);
-        return Query(ListSql + " WHERE t.Stage='Ожидает' AND t.ClassId=? ORDER BY t.Id", k ?? 0);
+        Check(user > 0, "Войдите.");
+        var t = Query("SELECT a.Id,a.Person AS [Имя и фамилия],c.Model AS [Автомобиль],c.Plate AS [Госномер],r.Title AS [Тариф],a.ShiftFlag AS [На смене],a.Phone AS [Телефон],a.Vehicle AS CarKey FROM (Accounts AS a INNER JOIN Cars AS c ON a.Vehicle=c.Id) INNER JOIN Rates AS r ON c.ClassId=r.Id ORDER BY a.Person");
+        if (Role != Admin) { t.Columns.Remove("Телефон"); t.Columns.Remove("CarKey"); t.Columns.Remove("На смене"); }
+        t.Columns.Add("Рейтинг");
+        foreach (DataRow row in t.Rows) row["Рейтинг"] = Average((int)row[0]);
+        return t;
     });
-    public void Assign(int id) => Run(() =>
+    public DataTable Clients() => Run(() => { Require(Admin); return Query("SELECT Id,Person AS [Имя и фамилия],Phone AS [Телефон],Nick AS [Логин] FROM Accounts WHERE Kind='Клиент' ORDER BY Person"); });
+    public void Edit(int id, string name, string phone) => Run(() =>
     {
-        Require(Driver); int driver = user;
-        var car = Scalar("SELECT c.Id" + Free + " AND a.Id=" + driver + " AND c.ClassId IN (SELECT ClassId FROM Trips WHERE Id=? AND Stage='Ожидает')", id);
-        Check(car != null, "Проверьте смену, класс, исправность и доступность машины и заказа.");
-        int n = Exec("UPDATE Trips SET DriverId=?,CarId=?,Stage='Назначен' WHERE Id=? AND Stage='Ожидает'", driver, car!, id);
-        Check(n == 1, "Заказ уже недоступен."); return n;
+        Require(Admin); Validate(name, phone);
+        return Exec("UPDATE Accounts SET Person=?,Phone=? WHERE Id=? AND Kind<>'Администратор'", name, phone, id);
     });
-    public void Start(int id) => Run(() =>
+    public DataTable Cars() => Run(() => { Require(Admin); return Query("SELECT c.Id,c.Model AS [Автомобиль],c.Plate AS [Госномер],r.Title AS [Тариф],IIf(c.ReadyFlag,'Исправен','В ремонте') AS [Состояние],a.Person AS [Водитель] FROM (Cars AS c INNER JOIN Rates AS r ON c.ClassId=r.Id) LEFT JOIN Accounts AS a ON c.Id=a.Vehicle ORDER BY c.Id"); });
+    public string Summary() => Run(() =>
     {
-        Require(Driver);
-        int n = Exec("UPDATE Trips SET Stage='В пути',DueAt=? WHERE Id=? AND DriverId=? AND Stage='Назначен'", DateTime.Now.AddSeconds(5), id, user);
-        Check(n == 1, "Выберите назначенный вам заказ."); return n;
+        Check(Role == Admin || Role == Driver, "Недостаточно прав.");
+        var row = Query("SELECT Count(*),Sum(Amount) FROM Trips WHERE Stage='Завершён'" + (Role == Driver ? " AND DriverId=" + user : "")).Rows[0];
+        return $"Поездок: {row[0]}    " + (Role == Admin ? "Выручка" : "Заработок") + $": {(row[1] is DBNull ? 0 : row[1]):N2} ₽";
     });
+
     public void Review(int id, int stars, string comment) => Run(() =>
     {
         Require(Client);
@@ -147,31 +173,24 @@ internal sealed class Store
         Check(Scalar("SELECT TripId FROM Reviews WHERE TripId=?", id) == null, "Оценка уже есть.");
         return Exec("INSERT INTO Reviews(TripId,Stars,Feedback) VALUES(?,?,?)", id, stars, comment);
     });
-    public string Rating() => Run(() =>
+    public string Rating() => Run(() => { Require(Driver); return Average(user); });
+    string Average(int driver)
     {
-        Require(Driver);
-        var avg = Scalar("SELECT Avg(v.Stars) FROM Reviews AS v INNER JOIN Trips AS t ON v.TripId=t.Id WHERE t.DriverId=?", user);
-        return avg is null or DBNull ? "Нет оценок" : Convert.ToDouble(avg).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
-    });
-    public DataTable Cars() => Run(() => { Require(Admin); return Query("SELECT Id,Model AS [Модель],Plate AS [Номер],ClassId AS [Класс],ReadyFlag AS [Исправна] FROM Cars ORDER BY Id"); });
-    public DataTable People() => Run(() => { Require(Admin); return Query("SELECT Id,Nick AS [Логин],Person AS [Имя],Phone AS [Телефон],Kind AS [Роль],Vehicle AS [Авто],ShiftFlag AS [Смена] FROM Accounts ORDER BY Id"); });
-    public void Bind(int id, int car) => Run(() =>
-    {
-        Require(Admin);
-        Check(!Busy(id) && Scalar("SELECT Id FROM Accounts WHERE Id=? AND Kind<>'Администратор' AND ShiftFlag=False", id) != null, "Нужен клиент или свободный водитель вне смены.");
-        if (car == 0) return Exec("UPDATE Accounts SET Vehicle=NULL,Kind='Клиент' WHERE Id=?", id);
-        Check(Scalar("SELECT Id FROM Accounts WHERE Vehicle=? AND Id<>?", car, id) == null, "Машина уже закреплена.");
-        return Exec("UPDATE Accounts SET Vehicle=?,Kind='Водитель' WHERE Id=?", car, id);
-    });
+        var avg = Scalar("SELECT Avg(v.Stars) FROM Reviews AS v INNER JOIN Trips AS t ON v.TripId=t.Id WHERE t.DriverId=?", driver);
+        return avg is null or DBNull ? "Нет оценок" : "Рейтинг: " + Convert.ToDouble(avg).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
+    }
     public void Car(int id, string model, string plate, int k, bool ready) => Run(() =>
     {
-        Require(Admin);
+        Require(Admin); return SaveCar(id, model, plate, k, ready);
+    });
+    int SaveCar(int id, string model, string plate, int k, bool ready)
+    {
         plate = plate.ToUpperInvariant();
         Check(!string.IsNullOrWhiteSpace(model) && model.Length <= 60 && Regex.IsMatch(plate, @"\A[АВЕКМНОРСТУХ][0-9]{3}[АВЕКМНОРСТУХ]{2}[0-9]{2,3}\z"), "Укажите модель и номер вида А123АА18.");
         Check(Scalar("SELECT Id FROM Cars WHERE Plate=? AND Id<>?", plate, id) == null, "Номер уже существует.");
         Check(Scalar("SELECT Id FROM Trips WHERE CarId=? AND Stage IN ('Назначен','В пути')", id) == null, "Машина занята.");
         return id == 0 ? Exec("INSERT INTO Cars(Model,Plate,ClassId,ReadyFlag) VALUES(?,?,?,?)", model, plate, k, ready) : Exec("UPDATE Cars SET Model=?,Plate=?,ClassId=?,ReadyFlag=? WHERE Id=?", model, plate, k, ready, id);
-    });
+    }
     public void Rate(int id, decimal fee, decimal per) => Run(() =>
     {
         Require(Admin);

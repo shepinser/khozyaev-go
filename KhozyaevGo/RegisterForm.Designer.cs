@@ -43,7 +43,7 @@ partial class RegisterForm {
         lblperson.Name = "lblperson";
         lblperson.Location = new Point(14, 102);
         lblperson.Size = new Size(148, 24);
-        lblperson.Text = "Имя";
+        lblperson.Text = "Имя и фамилия";
         person.Name = "person";
         person.Location = new Point(164, 99);
         person.Size = new Size(288, 25);
