@@ -33,8 +33,8 @@ internal sealed class Store
             using var cn = new OleDbConnection(new OleDbConnectionStringBuilder { Provider = "Microsoft.ACE.OLEDB.12.0", DataSource = db }.ConnectionString);
             cn.Open(); connection = cn;
             using var tx = cn.BeginTransaction(); transaction = tx;
-            Exec("UPDATE Trips SET Stage='В пути',DueAt=DateAdd('s',5,DueAt) WHERE Stage='Назначен' AND DueAt<=?", DateTime.Now);
-            Exec("UPDATE Trips SET Stage='Завершён' WHERE Stage='В пути' AND DueAt<=?", DateTime.Now);
+            Exec("UPDATE Trips SET Stage='В пути',DueAt=DateAdd('s',5,DueAt) WHERE Stage='Назначен' AND ClientId IS NOT NULL AND DueAt<=?", DateTime.Now);
+            Exec("UPDATE Trips SET Stage='Завершён' WHERE Stage='В пути' AND ClientId IS NOT NULL AND DueAt<=?", DateTime.Now);
             if (user != 0) Check($"{Scalar("SELECT Kind FROM Accounts WHERE Id=?", user)}" == Role, "Роль изменена. Войдите заново.");
             Dispatch(); var result = action(); Dispatch(); tx.Commit(); return result;
         }
@@ -98,6 +98,83 @@ internal sealed class Store
         Check(name.Length <= 60 && Regex.IsMatch(name, @"\A[\p{L}-]+( [\p{L}-]+)+\z"), "Введите имя и фамилию через пробел.");
         Check(Regex.IsMatch(phone, @"\A(\+7|8)[0-9]{10}\z"), "Введите телефон в формате +79001234567.");
     }
+    // У заказа со смены нет привязки к личному кабинету клиента.
+    // Для него DueAt задаёт первый допустимый момент прибытия.
+    public sealed record Offer(int Car, int ClassId, string Tariff, string From, string To, int Km, decimal Amount);
+    private Offer? pending;
+    private string? lastPickup;
+
+    public Offer? OfferRide() => pending = Run<Offer?>(() =>
+    {
+        Require(Driver);
+        var cars = Query("SELECT c.Id,c.ClassId" + Free + " AND a.Id=?", user);
+        if (cars.Rows.Count == 0) return null;
+        var car = cars.Rows[0];
+        var rate = Query("SELECT Fee,PerKm,Title FROM Rates WHERE Id=?", car[1]).Rows[0];
+        string[] places = { "ул. Ленина, 8", "ул. Пушкинская, 42", "ул. Кирова, 14",
+            "ул. Молодёжная, 25", "Центральная площадь", "Железнодорожный вокзал",
+            "ул. Советская, 10", "ул. Удмуртская, 77", "ул. Лесная, 16", "ул. Мира, 3" };
+        int start = Random.Shared.Next(places.Length);
+        if (places[start] == lastPickup) start = (start + 1) % places.Length;
+        lastPickup = places[start];
+        int end = (start + Random.Shared.Next(1, places.Length)) % places.Length;
+        int km = Random.Shared.Next(1, 41);
+        decimal price = Price((decimal)rate[0], (decimal)rate[1], km);
+        return new Offer((int)car[0], (int)car[1], (string)rate[2], places[start], places[end], km, price);
+    });
+
+    public void SkipRide() => pending = null;
+
+    public void AcceptRide(Offer offer)
+    {
+        Run(() =>
+        {
+            Require(Driver);
+            Check(ReferenceEquals(pending, offer), "Предложение уже недоступно.");
+            var cars = Query("SELECT c.Id,c.ClassId" + Free + " AND a.Id=?", user);
+            Check(cars.Rows.Count == 1 && (int)cars.Rows[0][0] == offer.Car
+                && (int)cars.Rows[0][1] == offer.ClassId, "Машина или смена недоступна.");
+            var rate = Query("SELECT Fee,PerKm FROM Rates WHERE Id=?", offer.ClassId).Rows[0];
+            Check(Price((decimal)rate[0], (decimal)rate[1], offer.Km) == offer.Amount,
+                "Тариф изменился. Дождитесь следующего заказа.");
+            var now = DateTime.Now;
+            return Exec("INSERT INTO Trips(DriverId,CarId,ClassId,Pickup,Dest,Km,Amount,Stage,CreatedAt,DueAt) " +
+                "VALUES(?,?,?,?,?,?,?,'Назначен',?,?)", user, offer.Car, offer.ClassId, offer.From, offer.To,
+                offer.Km, offer.Amount, now, now.AddSeconds(5));
+        });
+        pending = null;
+    }
+
+    public (int Id, string Stage, DateTime Due, decimal Amount, string Route)? CurrentRide() =>
+        Run<(int, string, DateTime, decimal, string)?>(() =>
+        {
+            Require(Driver);
+            var rows = Query("SELECT Id,Stage,DueAt,Amount,Pickup,Dest FROM Trips WHERE DriverId=? " +
+                "AND ClientId IS NULL AND Stage IN ('Назначен','В пути')", user).Rows;
+            if (rows.Count == 0) return null;
+            var r = rows[0];
+            return ((int)r[0], (string)r[1], (DateTime)r[2], (decimal)r[3], r[4] + " → " + r[5]);
+        });
+
+    public void Arrive(int id) => Run(() =>
+    {
+        Require(Driver);
+        int count = Exec("UPDATE Trips SET Stage='В пути' WHERE Id=? AND DriverId=? " +
+            "AND ClientId IS NULL AND Stage='Назначен' AND DueAt<=?", id, user, DateTime.Now);
+        Check(count == 1, "Дождитесь подачи машины или обновите список.");
+        return count;
+    });
+
+    public decimal Finish(int id) => Run(() =>
+    {
+        Require(Driver);
+        int count = Exec("UPDATE Trips SET Stage='Завершён',DueAt=NULL WHERE Id=? AND DriverId=? " +
+            "AND ClientId IS NULL AND Stage='В пути'", id, user);
+        Check(count == 1, "Эту поездку уже завершили или она ещё не началась.");
+        return (decimal)Scalar("SELECT Amount FROM Trips WHERE Id=?", id)!;
+    });
+
+
     void Dispatch()
     {
         foreach (DataRow row in Query("SELECT Id,ClassId FROM Trips WHERE Stage='Ожидает' ORDER BY Id").Rows)
@@ -125,6 +202,8 @@ internal sealed class Store
         string where = Role == Admin ? "" : Role == Client ? " WHERE t.ClientId=" + user : " WHERE t.DriverId=" + user;
         var data = Query("SELECT t.Id,t.CreatedAt AS [Дата],t.Pickup AS [Откуда],t.Dest AS [Куда],r.Title AS [Тариф],t.Km AS [Км],t.Amount AS [Сумма],t.Stage AS [Статус],a.Person AS [Водитель],c.Model AS [Автомобиль],c.Plate AS [Госномер],(SELECT Stars FROM Reviews WHERE TripId=t.Id) AS [Оценка], (SELECT Feedback FROM Reviews WHERE TripId=t.Id) AS [Отзыв], (SELECT Person FROM Accounts WHERE Id=t.ClientId) AS [Клиент] FROM ((Trips AS t INNER JOIN Rates AS r ON t.ClassId=r.Id) LEFT JOIN Accounts AS a ON t.DriverId=a.Id) LEFT JOIN Cars AS c ON t.CarId=c.Id" + where + " ORDER BY t.Id DESC");
         if (Role == Client) data.Columns.Remove("Клиент");
+        else foreach (DataRow row in data.Rows)
+            if (row["Клиент"] is DBNull) row["Клиент"] = "Пассажир";
         if (Role == Driver) data.Columns.Remove("Водитель");
         return data;
     });
@@ -185,7 +264,10 @@ internal sealed class Store
     });
     int SaveCar(int id, string model, string plate, int k, bool ready)
     {
-        plate = plate.ToUpperInvariant();
+        plate = Regex.Replace(plate.ToUpperInvariant(), @"\s+", "");
+        const string latin = "ABEKMHOPCTYX";
+        const string russian = "АВЕКМНОРСТУХ";
+        for (int i = 0; i < latin.Length; i++) plate = plate.Replace(latin[i], russian[i]);
         Check(!string.IsNullOrWhiteSpace(model) && model.Length <= 60 && Regex.IsMatch(plate, @"\A[АВЕКМНОРСТУХ][0-9]{3}[АВЕКМНОРСТУХ]{2}[0-9]{2,3}\z"), "Укажите модель и номер вида А123АА18.");
         Check(Scalar("SELECT Id FROM Cars WHERE Plate=? AND Id<>?", plate, id) == null, "Номер уже существует.");
         Check(Scalar("SELECT Id FROM Trips WHERE CarId=? AND Stage IN ('Назначен','В пути')", id) == null, "Машина занята.");
