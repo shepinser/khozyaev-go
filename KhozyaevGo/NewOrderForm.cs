@@ -1,12 +1,12 @@
-﻿using System.Data;
+using System.Data;
 namespace KhozyaevGo;
-public partial class NewOrderForm : Form {
+
+public partial class NewOrderForm : Form
+{
     public NewOrderForm() { InitializeComponent(); }
-
-    private bool ready;
-    private void NewOrderForm_Load(object? s,EventArgs e){if(Ui.InDesigner)return;Ui.Run(this,()=>{Ui.Lookup(tariff,Store.ActiveTariffs(),"Title");tariff.SelectedValueChanged+=PriceChanged;distance.ValueChanged+=PriceChanged;ready=true;});}
-    private void PriceChanged(object? s,EventArgs e)=>Ui.Run(this,()=>{if(!ready||tariff.SelectedValue is not int id)return;var r=Store.GetTariff(id);decimal boarding=(decimal)r["Boarding"],rate=(decimal)r["PerKm"];priceHint.Text=$"Подача {boarding:N2} руб. + {rate:N2} руб. × расстояние.";cost.Value=distance.Value>0?Math.Min(1000000,Store.Price(boarding,rate,distance.Value)):0;});
-    private void save_Click(object? s,EventArgs e)=>Ui.Run(this,()=>{Store.CreateTariffOrder(client.Text,phone.Text,pickup.Text,destination.Text,Ui.Choice(tariff,"тариф"),distance.Value);DialogResult=DialogResult.OK;Close();});
-    private void cancel_Click(object? s,EventArgs e)=>Close();
-
+    private Store db = null!; bool Read(out decimal n) => decimal.TryParse(km.Text.Replace(',', '.'), System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out n) && n > 0 && n <= 1000 && decimal.Round(n, 2) == n;
+    void Calculate(object? sender, EventArgs e) { var r = ((DataRowView)rate.SelectedItem!).Row; total.Text = Read(out var n) ? Store.Price((decimal)r[2], (decimal)r[3], n).ToString("N2") + " ₽" : "Проверьте расстояние"; }
+    internal NewOrderForm(Store store) : this() { db = store; }
+    private void save_Click(object? sender, EventArgs e) { try { if (!Read(out var distance)) throw new InvalidOperationException("Введите расстояние в км от 0,01 до 1000."); MessageBox.Show(db.Order(pickup.Text.Trim(), dest.Text.Trim(), Program.Pick(rate), distance)); DialogResult = DialogResult.OK; } catch (Exception ex) { Program.Error(ex); } }
+    private void Opened(object? sender, EventArgs e) { if (db == null) return; Program.Options(rate, db.Rates()); km.TextChanged += Calculate; rate.SelectedIndexChanged += Calculate; }
 }

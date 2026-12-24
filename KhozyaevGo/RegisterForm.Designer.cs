@@ -1,0 +1,86 @@
+#nullable enable
+namespace KhozyaevGo;
+partial class RegisterForm {
+    private System.ComponentModel.IContainer? components = null;
+    private Label lblnick = null!;
+    private TextBox nick = null!;
+    private Label lblpass = null!;
+    private TextBox pass = null!;
+    private Label lblperson = null!;
+    private TextBox person = null!;
+    private Label lblphone = null!;
+    private TextBox phone = null!;
+    private Button save = null!;
+    protected override void Dispose(bool disposing) { if(disposing) components?.Dispose();base.Dispose(disposing); }
+    private void InitializeComponent() {
+        lblnick = new Label();
+        nick = new TextBox();
+        lblpass = new Label();
+        pass = new TextBox();
+        lblperson = new Label();
+        person = new TextBox();
+        lblphone = new Label();
+        phone = new TextBox();
+        save = new Button();
+        SuspendLayout();
+        lblnick.Name = "lblnick";
+        lblnick.Location = new Point(14, 20);
+        lblnick.Size = new Size(148, 24);
+        lblnick.Text = "Логин";
+        nick.Name = "nick";
+        nick.Location = new Point(164, 17);
+        nick.Size = new Size(288, 25);
+        nick.MaxLength = 32;
+        lblpass.Name = "lblpass";
+        lblpass.Location = new Point(14, 61);
+        lblpass.Size = new Size(148, 24);
+        lblpass.Text = "Пароль (от 8)";
+        pass.Name = "pass";
+        pass.Location = new Point(164, 58);
+        pass.Size = new Size(288, 25);
+        pass.MaxLength = 100;
+        pass.UseSystemPasswordChar = true;
+        lblperson.Name = "lblperson";
+        lblperson.Location = new Point(14, 102);
+        lblperson.Size = new Size(148, 24);
+        lblperson.Text = "Имя";
+        person.Name = "person";
+        person.Location = new Point(164, 99);
+        person.Size = new Size(288, 25);
+        person.MaxLength = 60;
+        lblphone.Name = "lblphone";
+        lblphone.Location = new Point(14, 143);
+        lblphone.Size = new Size(148, 24);
+        lblphone.Text = "Телефон (+7…)";
+        phone.Name = "phone";
+        phone.Location = new Point(164, 140);
+        phone.Size = new Size(288, 25);
+        phone.MaxLength = 12;
+        save.Name = "save";
+        save.Location = new Point(302, 181);
+        save.Size = new Size(150, 32);
+        save.Text = "Сохранить";
+        save.Click += save_Click;
+        Controls.Add(lblnick);
+        Controls.Add(nick);
+        Controls.Add(lblpass);
+        Controls.Add(pass);
+        Controls.Add(lblperson);
+        Controls.Add(person);
+        Controls.Add(lblphone);
+        Controls.Add(phone);
+        Controls.Add(save);
+        AutoScaleDimensions = new SizeF(7F, 15F);
+        AutoScaleMode = AutoScaleMode.Font;
+        ClientSize = new Size(470, 231);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        MaximizeBox = false;
+        Font = new Font("Segoe UI", 9F);
+        StartPosition = FormStartPosition.CenterScreen;
+        Text = "ХозяевGo 1.0 — Регистрация клиента";
+        Name = "RegisterForm";
+        
+        ResumeLayout(false);
+        PerformLayout();
+    }
+}

@@ -1,12 +1,18 @@
-﻿using System.Data;
+using System.Data;
 namespace KhozyaevGo;
-public partial class DriverForm : Form {
+
+public partial class DriverForm : Form
+{
     public DriverForm() { InitializeComponent(); }
-
-    private int recordId;
-    public DriverForm(int id):this(){recordId=id;}
-    private void DriverForm_Load(object? s,EventArgs e){if(Ui.InDesigner)return;Ui.Run(this,()=>{if(recordId==0)return;var r=Store.GetDriver(recordId);fullName.Text=r["FullName"].ToString();phone.Text=r["Phone"].ToString();license.Text=r["LicenseNumber"].ToString();active.Checked=(bool)r["IsActive"];if((bool)r["IsBusy"]){fullName.Enabled=phone.Enabled=license.Enabled=active.Enabled=save.Enabled=false;}});}
-    private void save_Click(object? s,EventArgs e)=>Ui.Run(this,()=>{Store.SaveDriver(recordId,fullName.Text,phone.Text,license.Text,active.Checked);DialogResult=DialogResult.OK;Close();});
-    private void cancel_Click(object? s,EventArgs e)=>Close();
-
+    private Store db = null!; internal DriverForm(Store store) : this() { db = store; }
+    private void refresh_Click(object? sender, EventArgs e) { try { Reload(); } catch (Exception ex) { Program.Error(ex); } }
+    private void trips0_Click(object? sender, EventArgs e) { try { db.Toggle(); Reload(); } catch (Exception ex) { Program.Error(ex); } }
+    private void trips1_Click(object? sender, EventArgs e) { try { db.Start(Program.Id(trips)); Reload(); } catch (Exception ex) { Program.Error(ex); } }
+    void Reload() { status.Text = db.Person; status.Text += db.Shift() ? "   •   На смене" : "   •   Вне смены"; status.Text += "   •   Учебная поездка длится 5 секунд"; Program.Fill(trips, db.Trips()); }
+    private System.Windows.Forms.Timer? clock; private void Tick(object? s, EventArgs e)
+    {
+        if (!Enabled) return; try { var t = db.Trips(); if (trips.DataSource is DataTable old && !old.Rows.Cast<DataRow>().Select(r => string.Join("|", r.ItemArray)).SequenceEqual(t.Rows.Cast<DataRow>().Select(r => string.Join("|", r.ItemArray)))) Reload(); }
+        catch (Exception ex) { clock?.Stop(); Program.Error(ex); Close(); }
+    }
+    private void Opened(object? sender, EventArgs e) { if (db == null) return; try { Reload(); } catch (Exception ex) { Program.Error(ex); Close(); return; } components ??= new System.ComponentModel.Container(); clock = new System.Windows.Forms.Timer(components) { Interval = 500 }; clock.Tick += Tick; clock.Start(); }
 }
