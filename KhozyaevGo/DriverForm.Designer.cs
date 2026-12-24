@@ -9,6 +9,9 @@ partial class DriverForm {
     private DataGridView trips = null!;
     private Button trips0 = null!;
     private Button trips1 = null!;
+    private TabPage pageavailable = null!;
+    private DataGridView available = null!;
+    private Button available0 = null!;
     protected override void Dispose(bool disposing) { if(disposing) components?.Dispose();base.Dispose(disposing); }
     private void InitializeComponent() {
         status = new Label();
@@ -18,6 +21,9 @@ partial class DriverForm {
         trips = new DataGridView();
         trips0 = new Button();
         trips1 = new Button();
+        pageavailable = new TabPage();
+        available = new DataGridView();
+        available0 = new Button();
         SuspendLayout();
         status.Name = "status";
         status.Location = new Point(16, 17);
@@ -60,6 +66,30 @@ partial class DriverForm {
         trips1.Size = new Size(204, 32);
         trips1.Text = "Начать поездку";
         trips1.Click += trips1_Click;
+        pageavailable.Name = "pageavailable";
+        pageavailable.Location = new Point(4, 24);
+        pageavailable.Size = new Size(972, 397);
+        pageavailable.Text = "Доступные заказы";
+        pageavailable.UseVisualStyleBackColor = true;
+        available.Name = "available";
+        available.Location = new Point(10, 57);
+        available.Size = new Size(950, 328);
+        available.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
+        available.ReadOnly = true;
+        available.AllowUserToAddRows = false;
+        available.AllowUserToDeleteRows = false;
+        available.AllowUserToResizeRows = false;
+        available.MultiSelect = false;
+        available.RowHeadersVisible = false;
+        available.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+        available.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+        available.BackgroundColor = SystemColors.Window;
+        available.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+        available0.Name = "available0";
+        available0.Location = new Point(10, 12);
+        available0.Size = new Size(204, 32);
+        available0.Text = "Принять заказ";
+        available0.Click += available0_Click;
         Controls.Add(status);
         Controls.Add(refresh);
         Controls.Add(tabs);
@@ -67,13 +97,16 @@ partial class DriverForm {
         pagetrips.Controls.Add(trips);
         pagetrips.Controls.Add(trips0);
         pagetrips.Controls.Add(trips1);
+        tabs.Controls.Add(pageavailable);
+        pageavailable.Controls.Add(available);
+        pageavailable.Controls.Add(available0);
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(1006, 493);
         MinimumSize = new Size(1022, 532);
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Водитель";
+        Text = "ХозяевGo 2.0 — Водитель";
         Name = "DriverForm";
         Load += Opened;
         ResumeLayout(false);

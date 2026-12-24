@@ -57,7 +57,7 @@ partial class LoginForm {
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Вход";
+        Text = "ХозяевGo 2.0 — Вход";
         Name = "LoginForm";
         
         ResumeLayout(false);

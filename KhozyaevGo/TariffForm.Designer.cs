@@ -61,7 +61,7 @@ partial class TariffForm {
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Изменение тарифа";
+        Text = "ХозяевGo 2.0 — Изменение тарифа";
         Name = "TariffForm";
         Load += Opened;
         ResumeLayout(false);

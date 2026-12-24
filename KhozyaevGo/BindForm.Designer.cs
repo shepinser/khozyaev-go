@@ -47,7 +47,7 @@ partial class BindForm {
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Роль и закрепление";
+        Text = "ХозяевGo 2.0 — Роль и закрепление";
         Name = "BindForm";
         Load += Opened;
         ResumeLayout(false);

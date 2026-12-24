@@ -89,7 +89,7 @@ partial class NewOrderForm {
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Новый заказ";
+        Text = "ХозяевGo 2.0 — Новый заказ";
         Name = "NewOrderForm";
         Load += Opened;
         ResumeLayout(false);

@@ -99,7 +99,7 @@ internal sealed class Store
         Exec("INSERT INTO Trips(ClientId,ClassId,Pickup,Dest,Km,Amount,Stage,CreatedAt) VALUES(?,?,?,?,?,?,'Ожидает',?)", user, tariff, from, to, km, total, DateTime.Now);
         return $"{total:N2} ₽. " + (Scalar("SELECT a.Id" + Free + " AND c.ClassId=?", tariff) == null ? "Свободных машин этого класса нет. Заказ ожидает." : "Заказ ожидает назначения.");
     });
-    const string ListSql = "SELECT t.Id,t.CreatedAt AS [Дата],t.Pickup AS [Откуда],t.Dest AS [Куда],r.Title AS [Тариф],t.Km AS [Км],t.Amount AS [Сумма],t.Stage AS [Статус],a.Person AS [Водитель],c.Plate AS [Номер] FROM ((Trips AS t INNER JOIN Rates AS r ON t.ClassId=r.Id) LEFT JOIN Accounts AS a ON t.DriverId=a.Id) LEFT JOIN Cars AS c ON t.CarId=c.Id";
+    const string ListSql = "SELECT t.Id,t.CreatedAt AS [Дата],t.Pickup AS [Откуда],t.Dest AS [Куда],r.Title AS [Тариф],t.Km AS [Км],t.Amount AS [Сумма],t.Stage AS [Статус],a.Person AS [Водитель],c.Plate AS [Номер], (SELECT Stars FROM Reviews WHERE TripId=t.Id) AS [Оценка], (SELECT Feedback FROM Reviews WHERE TripId=t.Id) AS [Отзыв] FROM ((Trips AS t INNER JOIN Rates AS r ON t.ClassId=r.Id) LEFT JOIN Accounts AS a ON t.DriverId=a.Id) LEFT JOIN Cars AS c ON t.CarId=c.Id";
     public DataTable Trips() => Run(() =>
     {
         Check(user > 0, "Войдите.");
@@ -119,14 +119,15 @@ internal sealed class Store
         Require(Driver); Check(!Busy(user), "Сначала выполните заказ.");
         return Exec("UPDATE Accounts SET ShiftFlag=NOT ShiftFlag WHERE Id=?", user);
     });
-    public DataTable Pairs(int id) => Run(() =>
+    public DataTable Available() => Run(() =>
     {
-        Require(Admin);
-        return Query("SELECT a.Id,a.Person & ' — ' & c.Model & ' ' & c.Plate AS PairName" + Free + " AND c.ClassId IN (SELECT ClassId FROM Trips WHERE Id=? AND Stage='Ожидает')", id);
+        Require(Driver);
+        var k = Scalar("SELECT c.ClassId" + Free + " AND a.Id=?", user);
+        return Query(ListSql + " WHERE t.Stage='Ожидает' AND t.ClassId=? ORDER BY t.Id", k ?? 0);
     });
-    public void Assign(int id, int driver) => Run(() =>
+    public void Assign(int id) => Run(() =>
     {
-        Require(Admin);
+        Require(Driver); int driver = user;
         var car = Scalar("SELECT c.Id" + Free + " AND a.Id=" + driver + " AND c.ClassId IN (SELECT ClassId FROM Trips WHERE Id=? AND Stage='Ожидает')", id);
         Check(car != null, "Проверьте смену, класс, исправность и доступность машины и заказа.");
         int n = Exec("UPDATE Trips SET DriverId=?,CarId=?,Stage='Назначен' WHERE Id=? AND Stage='Ожидает'", driver, car!, id);
@@ -137,6 +138,20 @@ internal sealed class Store
         Require(Driver);
         int n = Exec("UPDATE Trips SET Stage='В пути',DueAt=? WHERE Id=? AND DriverId=? AND Stage='Назначен'", DateTime.Now.AddSeconds(5), id, user);
         Check(n == 1, "Выберите назначенный вам заказ."); return n;
+    });
+    public void Review(int id, int stars, string comment) => Run(() =>
+    {
+        Require(Client);
+        Check(stars >= 1 && stars <= 5 && comment.Length <= 200, "Оценка от 1 до 5, комментарий до 200 знаков.");
+        Check(Scalar("SELECT Id FROM Trips WHERE Id=? AND ClientId=? AND Stage='Завершён'", id, user) != null, "Нужна своя завершённая поездка.");
+        Check(Scalar("SELECT TripId FROM Reviews WHERE TripId=?", id) == null, "Оценка уже есть.");
+        return Exec("INSERT INTO Reviews(TripId,Stars,Feedback) VALUES(?,?,?)", id, stars, comment);
+    });
+    public string Rating() => Run(() =>
+    {
+        Require(Driver);
+        var avg = Scalar("SELECT Avg(v.Stars) FROM Reviews AS v INNER JOIN Trips AS t ON v.TripId=t.Id WHERE t.DriverId=?", user);
+        return avg is null or DBNull ? "Нет оценок" : Convert.ToDouble(avg).ToString("F1", System.Globalization.CultureInfo.InvariantCulture);
     });
     public DataTable Cars() => Run(() => { Require(Admin); return Query("SELECT Id,Model AS [Модель],Plate AS [Номер],ClassId AS [Класс],ReadyFlag AS [Исправна] FROM Cars ORDER BY Id"); });
     public DataTable People() => Run(() => { Require(Admin); return Query("SELECT Id,Nick AS [Логин],Person AS [Имя],Phone AS [Телефон],Kind AS [Роль],Vehicle AS [Авто],ShiftFlag AS [Смена] FROM Accounts ORDER BY Id"); });

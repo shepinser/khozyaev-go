@@ -9,6 +9,7 @@ partial class ClientForm {
     private DataGridView trips = null!;
     private Button trips0 = null!;
     private Button trips1 = null!;
+    private Button trips2 = null!;
     protected override void Dispose(bool disposing) { if(disposing) components?.Dispose();base.Dispose(disposing); }
     private void InitializeComponent() {
         status = new Label();
@@ -18,6 +19,7 @@ partial class ClientForm {
         trips = new DataGridView();
         trips0 = new Button();
         trips1 = new Button();
+        trips2 = new Button();
         SuspendLayout();
         status.Name = "status";
         status.Location = new Point(16, 17);
@@ -60,6 +62,11 @@ partial class ClientForm {
         trips1.Size = new Size(204, 32);
         trips1.Text = "Отменить заказ";
         trips1.Click += trips1_Click;
+        trips2.Name = "trips2";
+        trips2.Location = new Point(434, 12);
+        trips2.Size = new Size(204, 32);
+        trips2.Text = "Оставить отзыв";
+        trips2.Click += trips2_Click;
         Controls.Add(status);
         Controls.Add(refresh);
         Controls.Add(tabs);
@@ -67,13 +74,14 @@ partial class ClientForm {
         pagetrips.Controls.Add(trips);
         pagetrips.Controls.Add(trips0);
         pagetrips.Controls.Add(trips1);
+        pagetrips.Controls.Add(trips2);
         AutoScaleDimensions = new SizeF(7F, 15F);
         AutoScaleMode = AutoScaleMode.Font;
         ClientSize = new Size(1006, 493);
         MinimumSize = new Size(1022, 532);
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Клиент";
+        Text = "ХозяевGo 2.0 — Клиент";
         Name = "ClientForm";
         Load += Opened;
         ResumeLayout(false);

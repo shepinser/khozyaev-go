@@ -77,7 +77,7 @@ partial class RegisterForm {
         MaximizeBox = false;
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Регистрация клиента";
+        Text = "ХозяевGo 2.0 — Регистрация клиента";
         Name = "RegisterForm";
         
         ResumeLayout(false);

@@ -8,6 +8,7 @@ public partial class ClientForm : Form
     private void refresh_Click(object? sender, EventArgs e) { try { Reload(); } catch (Exception ex) { Program.Error(ex); } }
     private void trips0_Click(object? sender, EventArgs e) { try { Program.ShowDialog(this, new NewOrderForm(db)); Reload(); } catch (Exception ex) { Program.Error(ex); } }
     private void trips1_Click(object? sender, EventArgs e) { try { db.Cancel(Program.Id(trips)); Reload(); } catch (Exception ex) { Program.Error(ex); } }
+    private void trips2_Click(object? sender, EventArgs e) { try { Program.ShowDialog(this, new ReviewForm(db, Program.Id(trips))); Reload(); } catch (Exception ex) { Program.Error(ex); } }
     void Reload() { status.Text = db.Person; Program.Fill(trips, db.Trips()); }
     private System.Windows.Forms.Timer? clock; private void Tick(object? s, EventArgs e)
     {

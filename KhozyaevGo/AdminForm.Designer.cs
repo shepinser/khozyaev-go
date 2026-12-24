@@ -7,7 +7,6 @@ partial class AdminForm {
     private TabControl tabs = null!;
     private TabPage pagetrips = null!;
     private DataGridView trips = null!;
-    private Button trips0 = null!;
     private TabPage pagepeople = null!;
     private DataGridView people = null!;
     private Button people0 = null!;
@@ -25,7 +24,6 @@ partial class AdminForm {
         tabs = new TabControl();
         pagetrips = new TabPage();
         trips = new DataGridView();
-        trips0 = new Button();
         pagepeople = new TabPage();
         people = new DataGridView();
         people0 = new Button();
@@ -68,11 +66,6 @@ partial class AdminForm {
         trips.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
         trips.BackgroundColor = SystemColors.Window;
         trips.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
-        trips0.Name = "trips0";
-        trips0.Location = new Point(10, 12);
-        trips0.Size = new Size(204, 32);
-        trips0.Text = "Назначить";
-        trips0.Click += trips0_Click;
         pagepeople.Name = "pagepeople";
         pagepeople.Location = new Point(4, 24);
         pagepeople.Size = new Size(972, 397);
@@ -155,7 +148,6 @@ partial class AdminForm {
         Controls.Add(tabs);
         tabs.Controls.Add(pagetrips);
         pagetrips.Controls.Add(trips);
-        pagetrips.Controls.Add(trips0);
         tabs.Controls.Add(pagepeople);
         pagepeople.Controls.Add(people);
         pagepeople.Controls.Add(people0);
@@ -172,7 +164,7 @@ partial class AdminForm {
         MinimumSize = new Size(1022, 532);
         Font = new Font("Segoe UI", 9F);
         StartPosition = FormStartPosition.CenterScreen;
-        Text = "ХозяевGo 1.0 — Администратор";
+        Text = "ХозяевGo 2.0 — Администратор";
         Name = "AdminForm";
         Load += Opened;
         ResumeLayout(false);
